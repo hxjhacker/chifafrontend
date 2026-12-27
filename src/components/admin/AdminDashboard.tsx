@@ -785,7 +785,7 @@ export function AdminDashboard() {
       notifyDashboard(msg, "error");
       return;
     }
-    if (!hasCompleteConfirmDetails(order)) {
+    if (!hasCompleteConfirmDetails(order, carrier)) {
       setCompleting(order);
       const msg = "كمّل عنوان التوصيل قبل إرسال الطرد.";
       setError(msg);
@@ -875,7 +875,7 @@ export function AdminDashboard() {
       notifyDashboard(msg, "error");
       return;
     }
-    if (!hasCompleteConfirmDetails(order)) {
+    if (!hasCompleteConfirmDetails(order, "quick_livraison")) {
       setCompleting(order);
       const msg = "كمّل عنوان التوصيل قبل إرسال الطرد.";
       setError(msg);

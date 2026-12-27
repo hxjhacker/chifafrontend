@@ -6,6 +6,7 @@ export type OrderPayload = {
   city: string;
   address?: string | null;
   product_slug: string;
+  size_cm?: number | null;
   tier_qty: 1 | 2 | 3;
   cross_sell_slug?: string | null;
   event_id: string;
@@ -24,6 +25,7 @@ export type OrderResponse = {
   phone_national: string;
   city: string;
   product_slug: string;
+  size_cm?: number | null;
   tier_qty: number;
   cross_sell_slug: string | null;
   upsell_slug: string | null;

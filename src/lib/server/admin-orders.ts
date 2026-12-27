@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AdminOrder, AdminStats, AdminStatus, DeliveryWindow } from "@/lib/admin";
 import { assertStatusTransition, displayStatus, displayTrackingCode, hasCompleteConfirmDetails, packLabel, storedCarrier } from "@/lib/admin";
 import { resolveProductSlug } from "@/lib/server/admin-products";
+import { SILICONE_PRO_SLUG, SILICONE_PRO_TIER_CENTS } from "@/lib/silicone-pro";
 import { ensureSchema, getPool } from "./db";
 
 type OrderRow = {
@@ -11,6 +12,7 @@ type OrderRow = {
   phone_national: string;
   city: string;
   product_slug: string;
+  size_cm: number | null;
   custom_product_name?: string | null;
   tier_qty: number;
   cross_sell_slug: string | null;
@@ -53,13 +55,16 @@ const CATALOG_BY_SLUG: Record<string, { code: string; quick_product_id: number |
   alkhatm_alrijali: { code: "KH01/7513", quick_product_id: 6005, is_quick_stock: true },
   almisk_alabyad: { code: "MSK_01/7513", quick_product_id: 6107, is_quick_stock: true },
   "pack-royal-power": { code: "PACK_ROYAL", quick_product_id: null, is_quick_stock: false },
+  "royal-honey": { code: "ROYAL_HONEY", quick_product_id: null, is_quick_stock: false },
+  "royal-oil": { code: "ROYAL_OIL", quick_product_id: null, is_quick_stock: false },
+  "silicone-pro": { code: "SILICONE_PRO", quick_product_id: null, is_quick_stock: false },
 };
 
 const ALLOWED: AdminStatus[] = ["new", "confirmed", "shipped", "delivered", "returned", "cancelled", "out_of_zone"];
 const WINDOWS: DeliveryWindow[] = ["anytime", "morning", "afternoon", "weekend"];
 const ORDER_COLS = `id, full_name, phone, phone_national, city, address, quartier, street, building, landmark,
       delivery_window, courier_notes, region_id, bundle_enabled, secondary_qty,
-      product_slug, tier_qty, cross_sell_slug, upsell_slug, total_cents, currency, status, source,
+      product_slug, size_cm, tier_qty, cross_sell_slug, upsell_slug, total_cents, currency, status, source,
       created_at, updated_at, confirmed_at, shipped_at, delivered_at, cancelled_at`;
 
 function iso(value: Date | string | null | undefined): string | null {
@@ -178,12 +183,14 @@ function serialize(row: OrderRow): AdminOrder {
     phone: row.phone || "",
     phone_national: row.phone_national || "",
     product_slug: row.product_slug || "quran",
+    size_cm: row.size_cm,
     custom_product_name: (row.custom_product_name || "").trim() || null,
     tier_qty: Number(row.tier_qty) || 1,
     cross_sell_slug: row.cross_sell_slug,
     upsell_slug: row.upsell_slug,
     pack_label: packLabel({
       product_slug: row.product_slug || "quran",
+      size_cm: row.size_cm,
       tier_qty: Number(row.tier_qty) || 1,
       cross_sell_slug: row.cross_sell_slug || null,
       upsell_slug: row.upsell_slug || null,
@@ -748,6 +755,7 @@ export async function updateAdminOrder(orderId: string, patch: OrderPatch): Prom
     if (displayStatus(status) === "confirmed" && displayStatus(row.status) !== "confirmed") {
       if (
         !hasCompleteConfirmDetails({
+          product_slug: slug,
           full_name: fullName,
           city: cityAr,
           phone,
@@ -764,6 +772,7 @@ export async function updateAdminOrder(orderId: string, patch: OrderPatch): Prom
     }
 
     const extras: Array<[string, unknown]> = [
+      ...(slug !== row.product_slug ? [["size_cm", null] as [string, null]] : []),
       ["address", address],
       ["courier_notes", courierNotes],
       ["region_id", regionId],
@@ -937,6 +946,9 @@ export async function createAdminOrder(input: {
   const customName = String(input.custom_product_name || "").trim().slice(0, 160);
   if (customName && customName.length < 2) throw new Error("invalid_custom_product");
   const slug = customName ? "other" : await resolveProductSlug(input.product_slug);
+  if (slug === SILICONE_PRO_SLUG && (input.tier_qty !== qty || cents !== SILICONE_PRO_TIER_CENTS[qty])) {
+    throw new Error("invalid_price");
+  }
   const national = e164.startsWith("+212") && e164.length === 13 ? `0${e164.slice(4)}` : e164;
   const orderId = randomUUID();
   const eventId = `admin-${orderId}`;

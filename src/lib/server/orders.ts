@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { normalizeMaPhone } from "@/lib/phone";
+import { isSiliconeProSize, SILICONE_PRO_SLUG, SILICONE_PRO_TIER_CENTS } from "@/lib/silicone-pro";
 import type { OrderPayload, OrderResponse } from "@/lib/api";
 import { purchaseEventId } from "@/lib/purchase-event";
 import { sendPurchaseCapi } from "./capi";
@@ -20,6 +21,7 @@ const PRODUCT_SLUGS = new Set([
   "pack-royal-power",
   "royal-honey",
   "royal-oil",
+  "silicone-pro",
 ]);
 const TIER_CENTS: Record<number, number> = { 1: 19900, 2: 27900, 3: 34900 };
 const EDUCATIVE_TIER_CENTS: Record<number, number> = { 1: 14900, 2: 24900, 3: 32900 };
@@ -35,6 +37,7 @@ type OrderRow = {
   phone_national: string;
   city: string;
   product_slug: string;
+  size_cm: number | null;
   tier_qty: number;
   cross_sell_slug: string | null;
   upsell_slug: string | null;
@@ -87,6 +90,7 @@ function centsToMad(cents: number) {
 function tierTable(slug: string) {
   if (slug === "royal-honey") return { 1: 14900 };
   if (slug === "royal-oil") return { 1: 12900 };
+  if (slug === SILICONE_PRO_SLUG) return SILICONE_PRO_TIER_CENTS;
   if (slug === "educative") return EDUCATIVE_TIER_CENTS;
   if (slug === "taalim") return TAALIM_TIER_CENTS;
   if (slug === "pack-royal" || slug === "pack-royal-power") return ROYAL_PACK_TIER_CENTS;
@@ -103,6 +107,7 @@ function serialize(order: OrderRow, items: ItemRow[]): OrderResponse {
     phone_national: order.phone_national,
     city: order.city,
     product_slug: order.product_slug,
+    size_cm: order.size_cm,
     tier_qty: order.tier_qty,
     cross_sell_slug: order.cross_sell_slug,
     upsell_slug: order.upsell_slug,
@@ -154,6 +159,7 @@ async function pushSheets(order: OrderRow, items: ItemRow[]) {
     "pack-royal": "الباك الملكي المتكامل",
     "royal-honey": "عسل الطاقة والجينسنغ الملكي",
     "royal-oil": "زيت التدليك والنشاط المركز",
+    "silicone-pro": "منتج السيليكون الطبي الفاخر - الإصدار المطور",
   };
   try {
     await fetch(url, {
@@ -194,10 +200,13 @@ export async function createOrder(
   payload: OrderPayload,
   meta: { ip: string; userAgent: string },
 ): Promise<OrderResponse> {
-  await ensureSchema();
   const fullName = (payload.full_name || "").trim();
   if (fullName.length < 3) throw new OrderError(422, "invalid_name");
 
+  const silicone = payload.product_slug === SILICONE_PRO_SLUG;
+  const sizeCm = silicone ? payload.size_cm : null;
+  if (silicone && !isSiliconeProSize(sizeCm)) throw new OrderError(422, "invalid_size_cm");
+  if (silicone && !/^0[567][0-9]{8}$/.test(payload.phone)) throw new OrderError(422, "invalid_ma_phone");
   const e164 = normalizeMaPhone(payload.phone);
   if (!e164) throw new OrderError(422, "invalid_ma_phone");
 
@@ -215,7 +224,7 @@ export async function createOrder(
     if (crossSlug === productSlug || !PRODUCT_SLUGS.has(payload.cross_sell_slug)) {
       throw new OrderError(422, "invalid_cross_sell");
     }
-    if (productSlug === "pack-royal-power") {
+    if (productSlug === "pack-royal-power" || silicone || crossSlug === SILICONE_PRO_SLUG) {
       throw new OrderError(422, "cross_sell_not_available");
     }
   }
@@ -228,6 +237,7 @@ export async function createOrder(
   const subtotal = tierCents + crossCents;
   const address = (payload.address || "").trim() || null;
 
+  await ensureSchema();
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
@@ -244,10 +254,10 @@ export async function createOrder(
          id, full_name, phone, phone_national, city, address, product_slug, tier_qty, tier_price_cents,
          cross_sell_slug, cross_sell_price_cents, upsell_slug, upsell_price_cents, subtotal_cents, total_cents,
          currency, status, payment_method, event_id, fbp, fbc, ttclid, sccid, client_ip, user_agent,
-         landing_url, source, assigned_team_member_id, created_at, updated_at
+         landing_url, source, assigned_team_member_id, size_cm, created_at, updated_at
        ) VALUES (
          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULL,0,$12,$12,'MAD','pending','COD',$13,$14,$15,$16,$17,$18,$19,$20,
-         'website', 'store', now(), now()
+         'website', 'store', $21, now(), now()
        ) RETURNING *`,
       [
         orderId,
@@ -270,6 +280,7 @@ export async function createOrder(
         meta.ip || null,
         meta.userAgent || null,
         payload.landing_url || null,
+        sizeCm,
       ],
     );
 
@@ -334,7 +345,7 @@ export async function finalizeOrderPurchase(orderId: string): Promise<OrderRespo
 
 export async function addUpsell(orderId: string, productSlug: string, eventId: string): Promise<OrderResponse> {
   await ensureSchema();
-  if (!PRODUCT_SLUGS.has(productSlug)) throw new OrderError(422, "invalid_product");
+  if (!PRODUCT_SLUGS.has(productSlug) || productSlug === SILICONE_PRO_SLUG) throw new OrderError(422, "invalid_product");
   if (!eventId || eventId.length < 8) throw new OrderError(422, "invalid_event_id");
 
   const client = await getPool().connect();

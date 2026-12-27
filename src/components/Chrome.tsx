@@ -5,11 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUp, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { STORE_WHATSAPP_DIGITS } from "@/lib/phone";
 import { applyTheme, resolveIsDark, storedTheme, THEME_STORAGE_KEY } from "@/lib/theme";
 import { writeStorage } from "@/lib/safe-storage";
 
 export function waLink(message: string) {
-  return `https://wa.me/212620863895?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${STORE_WHATSAPP_DIGITS}?text=${encodeURIComponent(message)}`;
 }
 
 export const WA_LINK = waLink("Salam Chifaglow Homme, bghit nswl 3la l-3orod.");

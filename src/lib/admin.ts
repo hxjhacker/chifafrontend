@@ -1,3 +1,6 @@
+import { SILICONE_PRO_CODE, SILICONE_PRO_COURIER_NAME, SILICONE_PRO_SLUG, siliconeSizeSuffix } from "@/lib/silicone-pro";
+import { STORE_WHATSAPP_DIGITS, STORE_WHATSAPP_PHONE } from "@/lib/phone";
+
 export type AdminStatus = "new" | "confirmed" | "shipped" | "delivered" | "returned" | "cancelled" | "out_of_zone";
 
 export type AdminCarrier = "meta_livraison" | "quick_livraison" | "force_log" | "gooli";
@@ -47,6 +50,7 @@ export type AdminOrder = {
   phone: string;
   phone_national: string;
   product_slug: string;
+  size_cm?: number | null;
   custom_product_name?: string | null;
   tier_qty: number;
   cross_sell_slug: string | null;
@@ -172,7 +176,20 @@ export const PACK_NAMES: Record<string, string> = {
   extra: "مفتاح إضافي بسعر العرض",
   "pack-royal-power": "الباك الملكي المتكامل",
   "pack-royal": "الباك الملكي المتكامل",
+  "royal-honey": "عسل الطاقة والجينسنغ الملكي",
+  "royal-oil": "زيت التدليك والنشاط المركز",
+  "silicone-pro": "منتج السيليكون الطبي الفاخر - الإصدار المطور",
 };
+
+export function courierProductName(slug?: string | null, fallback?: string | null, sizeCm?: number | null) {
+  const token = String(slug || "").trim();
+  if (token === SILICONE_PRO_SLUG || token.toUpperCase() === SILICONE_PRO_CODE) {
+    return SILICONE_PRO_COURIER_NAME + siliconeSizeSuffix(sizeCm);
+  }
+  const named = String(fallback || "").trim();
+  if (named) return named;
+  return PACK_NAMES[token] || token || "Article";
+}
 
 export const NEW_EQUIV = new Set(["pending", "upsell_accepted", "new"]);
 
@@ -264,6 +281,7 @@ export function assertStatusTransition(from: string, to: string) {
 }
 
 type AddressParts = {
+  product_slug?: string;
   full_name?: string | null;
   city?: string | null;
   phone?: string | null;
@@ -276,12 +294,15 @@ type AddressParts = {
   landmark?: string | null;
 };
 
-export function hasCompleteConfirmDetails(order: AddressParts): boolean {
+export function hasCompleteConfirmDetails(order: AddressParts, carrier?: AdminCarrier): boolean {
   const name = (order.full_name || "").trim();
   const city = (order.city || "").trim();
   const phone = (order.phone || order.phone_national || "").trim();
   const address = detailedAddress(order).trim();
-  if (name.length < 3 || city.length < 2 || !phone || address.length < 8) return false;
+  if (name.length < 3 || city.length < 2 || !phone) return false;
+  // Confirmation precedes carrier selection. Gooli accepts the mapped city in place of an address.
+  if (order.product_slug === SILICONE_PRO_SLUG && (!carrier || carrier === "gooli") && (!address || address === city)) return true;
+  if (address.length < 8) return false;
   const rest = address.split(city).join(" ").replace(/[،,.\-\s]/g, "");
   return rest.length >= 5;
 }
@@ -295,6 +316,7 @@ export function needsConfirmModal(order: AddressParts & { status: string }, next
 
 export function packLabel(order: {
   product_slug: string;
+  size_cm?: number | null;
   tier_qty: number;
   cross_sell_slug: string | null;
   upsell_slug: string | null;
@@ -306,15 +328,16 @@ export function packLabel(order: {
     : order.product_slug === "pack-royal-power" || order.product_slug === "pack-royal"
       ? PACK_NAMES[order.product_slug]
       : `${PACK_NAMES[order.product_slug] || order.product_slug} × ${order.tier_qty}`;
-  const parts = [primary];
+  const parts = [order.product_slug === SILICONE_PRO_SLUG ? primary + siliconeSizeSuffix(order.size_cm) : primary];
   if (order.cross_sell_slug) parts.push(PACK_NAMES[order.cross_sell_slug] || order.cross_sell_slug);
   if (order.upsell_slug) parts.push(`${PACK_NAMES[order.upsell_slug] || order.upsell_slug} (عرض)`);
   return parts.join(" + ");
 }
 
 export function orderLineItems(order: AdminOrder) {
-  const lines: { label: string; qty: number }[] = [
+  const lines: { slug: string; label: string; qty: number }[] = [
     {
+      slug: order.product_slug,
       label: (order.custom_product_name || "").trim() || PACK_NAMES[order.product_slug] || order.product_slug,
       qty: Math.max(1, order.tier_qty || order.primary_qty || 1),
     },
@@ -322,14 +345,22 @@ export function orderLineItems(order: AdminOrder) {
   const extraSlug = order.cross_sell_slug || order.secondary_product;
   if (order.bundle_enabled || extraSlug) {
     lines.push({
+      slug: extraSlug || "extra",
       label: PACK_NAMES[extraSlug || "extra"] || extraSlug || "عرض إضافي",
       qty: Math.max(1, order.secondary_qty || 1),
     });
   }
   if (order.upsell_slug && order.upsell_slug !== extraSlug) {
-    lines.push({ label: PACK_NAMES[order.upsell_slug] || order.upsell_slug, qty: 1 });
+    lines.push({ slug: order.upsell_slug, label: PACK_NAMES[order.upsell_slug] || order.upsell_slug, qty: 1 });
   }
   return lines;
+}
+
+export function courierLineItems(order: AdminOrder) {
+  return orderLineItems(order).map((line, index) => ({
+    ...line,
+    label: courierProductName(line.slug, line.label, index === 0 ? order.size_cm : null),
+  }));
 }
 
 export function sourceLabel(source: string | null | undefined) {
@@ -360,8 +391,8 @@ export const STORE_CONTACT = {
   name: "CHIFAGLOW",
   nameAr: "شيفا جلو",
   tagline: "فلاشات القرآن والتعليم — الدفع عند الاستلام",
-  phone: "06 20 86 38 95",
-  phoneE164: "+212 620 86 38 95",
+  phone: STORE_WHATSAPP_PHONE,
+  phoneE164: `+${STORE_WHATSAPP_DIGITS}`,
   site: "chifaglow.com",
 };
 

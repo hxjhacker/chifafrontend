@@ -6,6 +6,7 @@ import { MetaCityCombobox } from "@/components/admin/MetaCityCombobox";
 import { isOfficialMetaCity } from "@/lib/meta-livraison-cities";
 import { matchOfficialMetaCity } from "@/lib/match-meta-city";
 import { MANUAL_PRODUCTS, regionIdForCity } from "@/lib/admin-geo";
+import { SILICONE_PRO_SLUG, siliconeProTierPrice } from "@/lib/silicone-pro";
 import { fetchAdminProducts, productOptionLabel, type AdminProduct } from "@/lib/admin-products";
 import { allowedNextStatuses, canTransitionStatus, copyablePhone, needsConfirmModal, type AdminOrder, type AdminStatus } from "@/lib/admin";
 import { digitsOnly, isTenDigitMaPhone } from "@/lib/phone";
@@ -60,7 +61,7 @@ function catalogFromApi(products: AdminProduct[], keepSlug?: string): CatalogPro
 function productFromOrder(order: AdminOrder | null | undefined, catalog: CatalogProduct[]) {
   const list = catalog.length ? catalog : fallbackCatalog();
   if (!order) return list[0];
-  if (order.tier_qty >= 2) return list.find((p) => p.id === "bundle") || list[0];
+  if (order.tier_qty >= 2 && order.product_slug !== "silicone-pro") return list.find((p) => p.id === "bundle") || list[0];
   return list.find((p) => p.slug === order.product_slug || p.code === order.product_slug || p.id === order.product_slug) || list[0];
 }
 
@@ -165,7 +166,9 @@ export function AddOrderModal({ open, editing, onClose, onCreated, onUpdated }: 
   function changeProduct(id: string) {
     const next = catalog.find((p) => p.id === id) || catalog[0];
     setProductId(next.id);
-    if (next.price > 0) setPrice(next.price);
+    if (next.slug === SILICONE_PRO_SLUG) {
+      setPrice(siliconeProTierPrice(editing?.product_slug === next.slug ? editing.tier_qty : next.qty));
+    } else if (next.price > 0) setPrice(next.price);
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -197,7 +200,7 @@ export function AddOrderModal({ open, editing, onClose, onCreated, onUpdated }: 
         shipping_city: shippingCity,
         region_id: regionIdForCity(shippingCity),
         product_slug: product.slug,
-        tier_qty: product.qty,
+        tier_qty: product.slug === "silicone-pro" && editing?.product_slug === product.slug ? editing.tier_qty : product.qty,
         total_mad: Number(price),
         status,
         assigned_team_member_id: teamMemberId,
@@ -365,6 +368,7 @@ export function AddOrderModal({ open, editing, onClose, onCreated, onUpdated }: 
                 min={1}
                 dir="ltr"
                 value={price}
+                readOnly={!isEdit && product.slug === SILICONE_PRO_SLUG}
                 onChange={(e) => setPrice(Number(e.target.value))}
                 className="w-full rounded-xl border border-gold/20 bg-cream px-3.5 py-2.5 text-left font-mono font-bold text-royal transition focus:border-gold focus:outline-none dark:bg-brandDark dark:text-white"
               />

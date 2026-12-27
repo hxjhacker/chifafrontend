@@ -1,6 +1,7 @@
 import { digitsOnly, isTenDigitMaPhone } from "@/lib/phone";
 import type { AdminProduct } from "@/lib/admin-products";
 import { resolveCity } from "@/lib/cities";
+import { SILICONE_PRO_PRICE } from "@/lib/silicone-pro";
 
 export type WhatsAppStockTone = "green" | "amber" | "blue";
 
@@ -103,6 +104,17 @@ const STORE_FALLBACK: WhatsAppCatalogProduct[] = [
     name: "الباك الملكي المتكامل",
     code: "PACK_ROYAL",
     price: 199,
+    isQuickStock: false,
+    stockQuantity: null,
+    stockLabel: "شحن عادي",
+    stockTone: "blue",
+    quickProductId: null,
+  },
+  {
+    slug: "silicone-pro",
+    name: "منتج السيليكون الطبي الفاخر - الإصدار المطور",
+    code: "SILICONE_PRO",
+    price: SILICONE_PRO_PRICE,
     isQuickStock: false,
     stockQuantity: null,
     stockLabel: "شحن عادي",

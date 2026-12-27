@@ -1,4 +1,4 @@
-import { displayTrackingCode } from "@/lib/admin";
+import { displayTrackingCode, STORE_CONTACT } from "@/lib/admin";
 
 const REGION_HUB: Record<string, string> = {
   MA01: "TANGER",
@@ -91,7 +91,7 @@ export function labelDate() {
   }).format(new Date());
 }
 
-export const META_SENDER = { name: "CHIFA GLOW", account: "7605", phone: "06-20-86-38-95", hub: "FES" };
+export const META_SENDER = { name: "CHIFA GLOW", account: "7605", phone: STORE_CONTACT.phone, hub: "FES" };
 export const QUICK_SENDER = { name: "chifaglow", account: "7513", phone: "0644183475", hub: "CASA", stock: "STOCK" };
 
 function nationalPhoneDigits(raw: string) {

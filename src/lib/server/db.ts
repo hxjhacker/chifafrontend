@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { SILICONE_PRO_TIER_CENTS } from "@/lib/silicone-pro";
 
 const DEFAULT_URL =
   "postgres://chifaglow:chifaglow@chifaglow_database:5432/chifaglow?sslmode=disable";
@@ -92,6 +93,7 @@ CREATE TABLE IF NOT EXISTS orders (
   bundle_enabled boolean NOT NULL DEFAULT false,
   secondary_qty integer NOT NULL DEFAULT 1,
   product_slug varchar(64) NOT NULL,
+  size_cm integer,
   tier_qty integer NOT NULL,
   tier_price_cents integer NOT NULL,
   cross_sell_slug varchar(64),
@@ -179,6 +181,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_push_subscriptions_endpoint ON push_subscri
 
 const SCHEMA_ALTERS = [
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS address text`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS size_cm integer`,
   `ALTER TABLE orders ALTER COLUMN address TYPE text USING address::text`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS region_id varchar(32)`,
   `ALTER TABLE orders ALTER COLUMN region_id TYPE varchar(32)`,
@@ -426,11 +429,25 @@ const PRODUCT_SEED = [
     stock_quantity: 999,
     default_price_cents: 12900,
   },
+  {
+    slug: "silicone-pro",
+    code: "SILICONE_PRO",
+    name_ar: "منتج السيليكون الطبي الفاخر - الإصدار المطور",
+    name_en: "Pack Bien-etre S1",
+    tagline_ar: "سيليكون طبي آمن وجودة عالية، مع توصيل سري 100%.",
+    description_ar: "منتج السيليكون الطبي الفاخر - الإصدار المطور. تغليف سري وغلاف مغلق بالكامل. الدفع عند الاستلام.",
+    accent: "gold",
+    category: "standard",
+    is_quick_stock: false,
+    quick_product_id: null as number | null,
+    stock_quantity: 999,
+    default_price_cents: SILICONE_PRO_TIER_CENTS[1],
+  },
 ] as const;
 
 const ACTIVE_PRODUCT_SLUGS = PRODUCT_SEED.map((product) => product.slug);
 
-const SCHEMA_ALTER_VERSION = 15;
+const SCHEMA_ALTER_VERSION = 17;
 let appliedAlterVersion = 0;
 
 export async function ensureSchema() {

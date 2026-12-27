@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, Flame, MessageCircle, ShieldCheck, Truck } from "lucide-react";
 import { getProduct } from "@/lib/products";
+import { isSiliconeProSlug } from "@/lib/silicone-pro";
 import { TrackPageView } from "@/components/TrackPageView";
 import { trackFunnel, clickIds, newEventId } from "@/lib/tracking";
 import { submitOrder } from "@/lib/api";
@@ -18,6 +19,7 @@ export function ProductPage({ params }: { params: any }) {
   const resolvedParams = React.use ? React.use(params) : params;
   const slug = resolvedParams?.slug || "pack-royal";
   if (LEGACY_SLUGS.includes(slug)) redirect("/");
+  if (isSiliconeProSlug(slug)) redirect("/product/silicone-pro");
   if (!getProduct(slug)) notFound();
   return <HommeProductPage slug={slug} />;
 }

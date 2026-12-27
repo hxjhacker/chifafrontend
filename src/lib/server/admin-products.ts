@@ -23,6 +23,7 @@ const PROTECTED_SLUGS = new Set([
   "zit_alfasokh",
   "alkhatm_alrijali",
   "almisk_alabyad",
+  "silicone-pro",
 ]);
 
 const PRODUCT_COLUMNS =

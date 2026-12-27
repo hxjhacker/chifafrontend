@@ -8,6 +8,7 @@ import { isOfficialMetaCity } from "@/lib/meta-livraison-cities";
 import { matchOfficialMetaCity } from "@/lib/match-meta-city";
 import { copyablePhone, shortOrderRef, type AdminOrder } from "@/lib/admin";
 import { regionIdForCity } from "@/lib/admin-geo";
+import { SILICONE_PRO_PRICE, SILICONE_PRO_SLUG, SILICONE_PRO_STORE_NAME, SILICONE_PRO_TIERS, siliconeProTierPrice } from "@/lib/silicone-pro";
 import { IosSwitch } from "@/components/admin/IosSwitch";
 import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
 import { cn } from "@/lib/cn";
@@ -28,6 +29,7 @@ const PRIMARY_PRODUCTS = [
   { slug: "alkhatm_alrijali", label: "الخاتم الرجالي (299 درهم)", price: 299 },
   { slug: "almisk_alabyad", label: "المسك الأبيض (199 درهم)", price: 199 },
   { slug: "pack-royal-power", label: "الباك الملكي المتكامل (199 درهم)", price: 199 },
+  { slug: SILICONE_PRO_SLUG, label: `${SILICONE_PRO_STORE_NAME} (${SILICONE_PRO_PRICE} درهم)`, price: SILICONE_PRO_PRICE },
 ] as const;
 
 const SECONDARY_PRODUCTS = [
@@ -62,10 +64,12 @@ export function CompleteDetailsModal({ open, order, onClose, onSaved }: Props) {
   const secondary = SECONDARY_PRODUCTS.find((p) => p.slug === secondarySlug) || SECONDARY_PRODUCTS[0];
 
   const computedTotal = useMemo(() => {
-    let total = primary.price * Math.max(1, primaryQty);
+    let total = primary.slug === SILICONE_PRO_SLUG
+      ? siliconeProTierPrice(primaryQty)
+      : primary.price * Math.max(1, primaryQty);
     if (bundleOn) total += secondary.price * Math.max(1, secondaryQty);
     return total;
-  }, [primary.price, primaryQty, bundleOn, secondary.price, secondaryQty]);
+  }, [primary.slug, primary.price, primaryQty, bundleOn, secondary.price, secondaryQty]);
 
   useEffect(() => {
     if (!priceDirty) setPrice(computedTotal);
@@ -297,7 +301,7 @@ export function CompleteDetailsModal({ open, order, onClose, onSaved }: Props) {
                 <input
                   type="number"
                   min={1}
-                  max={20}
+                  max={primary.slug === SILICONE_PRO_SLUG ? SILICONE_PRO_TIERS.length : 20}
                   value={primaryQty}
                   onChange={(e) => {
                     setPrimaryQty(Number(e.target.value) || 1);

@@ -1,5 +1,8 @@
 const E164 = /^\+212[567]\d{8}$/;
 
+export const STORE_WHATSAPP_PHONE = "0605215637";
+export const STORE_WHATSAPP_DIGITS = `212${STORE_WHATSAPP_PHONE.slice(1)}`;
+
 export function digitsOnly(raw: string) {
   return (raw || "").replace(/\D/g, "");
 }

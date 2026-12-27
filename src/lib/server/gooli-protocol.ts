@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { detailedAddress, gooliExternalRef, orderLineItems, type AdminOrder, type AdminStatus } from "@/lib/admin";
+import { courierLineItems, courierProductName, detailedAddress, gooliExternalRef, type AdminOrder, type AdminStatus } from "@/lib/admin";
 import { digitsOnly } from "@/lib/phone";
 import { toGooliCity } from "@/lib/gooli-cities";
 
@@ -58,14 +58,14 @@ export function gooliPrice(order: Pick<AdminOrder, "total" | "total_price">) {
 }
 
 export function gooliProducts(order: AdminOrder): GooliProduct[] {
-  const lines = orderLineItems(order)
+  const lines = courierLineItems(order)
     .map((line) => ({
       name: String(line.label || "").trim() || "Article",
       quantity: Math.max(1, Math.round(Number(line.qty) || 1)),
     }))
     .filter((line) => line.name);
   if (lines.length) return lines;
-  const fallback = String(order.pack_label || order.product_slug || "Article").trim() || "Article";
+  const fallback = courierProductName(order.product_slug, order.pack_label, order.size_cm) || "Article";
   return [{ name: fallback, quantity: Math.max(1, Math.round(Number(order.tier_qty) || 1)) }];
 }
 

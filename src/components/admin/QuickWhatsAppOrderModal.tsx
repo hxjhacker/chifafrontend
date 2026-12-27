@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { dispatchDashboardSound } from "@/components/admin/DashboardSoundEngine";
 import { regionIdForCity } from "@/lib/admin-geo";
+import { SILICONE_PRO_SLUG, SILICONE_PRO_TIERS } from "@/lib/silicone-pro";
 import { fetchAdminProducts, type AdminProduct } from "@/lib/admin-products";
 import type { AdminOrder } from "@/lib/admin";
 import {
@@ -91,6 +92,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated, onWarning }:
   const parsed = useMemo(() => parseWhatsAppOrderText(raw), [raw]);
   const isOther = productSlug === OTHER_SLUG;
   const selected = catalog.find((row) => row.slug === productSlug) || null;
+  const silicone = productSlug === SILICONE_PRO_SLUG;
+  const packPrice = SILICONE_PRO_TIERS.find((tier) => tier.qty === parsed.qty)?.price;
 
   useEffect(() => {
     if (!open) {
@@ -154,7 +157,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated, onWarning }:
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving) return;
-    const parsedOrder = parseWhatsAppOrderText(raw);
+    const parsedOrder = parsed;
     const customProduct = customName.trim();
     if (!selected && !isOther) {
       const message = "يرجى تحديد المنتج أولاً قبل المتابعة";
@@ -186,7 +189,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated, onWarning }:
       return;
     }
 
-    const price = parsedOrder.price ?? (isOther ? null : selected?.price ?? null);
+    if (silicone && (!packPrice || (parsedOrder.price != null && parsedOrder.price !== packPrice))) {
+      const message = packPrice ? `ثمن هذه الباقة هو ${packPrice} درهم.` : "اختَر من باقة واحدة إلى 3 باقات.";
+      setError(message);
+      onWarning(message);
+      return;
+    }
+    const price = silicone ? packPrice : parsedOrder.price ?? (isOther ? null : selected?.price ?? null);
     if (!price || price < 1) {
       const message = isOther && parsedOrder.price == null ? "الثمن مطلوب للمنتج المخصص." : "الثمن غير صالح.";
       setError(message);
@@ -323,7 +332,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated, onWarning }:
               </div>
               <div className="col-span-2 flex items-center gap-1.5">
                 <span className="shrink-0 font-bold text-slate-400">5.</span>
-                الثمن{isOther ? " — مطلوب للمنتج المخصص" : selected ? ` — إن نُقص يُؤخذ ${selected.price} MAD` : ""}
+                الثمن{silicone ? (packPrice ? ` — ${packPrice} MAD` : " — من 1 إلى 3 باقات") : isOther ? " — مطلوب للمنتج المخصص" : selected ? ` — إن نُقص يُؤخذ ${selected.price} MAD` : ""}
               </div>
               <div className="col-span-2 flex items-center gap-1.5">
                 <span className="shrink-0 font-bold text-slate-400">6.</span> الكمية (اختياري - الافتراضي 1)

@@ -18,7 +18,7 @@ export async function generateMetadata({
   if (!product) return {};
   const title = product.nameAr;
   const description = product.description;
-  const url = `${SITE_URL}/products/${product.slug}`;
+  const url = product.slug === "silicone-pro" ? `${SITE_URL}/product/silicone-pro` : `${SITE_URL}/products/${product.slug}`;
   const image = product.heroImage || product.image || OG_IMAGE;
   return {
     title,

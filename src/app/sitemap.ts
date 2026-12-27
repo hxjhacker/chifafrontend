@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     ...PRODUCTS.map((product) => ({
-      url: `${SITE_URL}/products/${product.slug}`,
+      url: product.slug === "silicone-pro" ? `${SITE_URL}/product/silicone-pro` : `${SITE_URL}/products/${product.slug}`,
       lastModified,
       changeFrequency: "weekly" as const,
       priority: product.slug === "pack-royal" ? 0.95 : 0.85,

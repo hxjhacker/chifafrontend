@@ -218,7 +218,7 @@ export async function dispatchOrdersToGooli(orderIds: string[]): Promise<GooliDi
       errors.push({ external_ref: ref, message: "الطلبية غير مؤكدة." });
       continue;
     }
-    if (!hasCompleteConfirmDetails(order)) {
+    if (!hasCompleteConfirmDetails(order, "gooli")) {
       results.push(failure(id, "كمّل عنوان التوصيل قبل الإرسال."));
       errors.push({ external_ref: ref, message: "كمّل عنوان التوصيل قبل الإرسال." });
       continue;

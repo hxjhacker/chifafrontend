@@ -4,7 +4,8 @@ import {
   copyablePhone,
   detailedAddress,
   displayTrackingCode,
-  orderLineItems,
+  courierLineItems,
+  courierProductName,
   shortOrderRef,
   type AdminOrder,
 } from "@/lib/admin";
@@ -110,7 +111,7 @@ export function ReferenceShippingLabel({ order }: { order: AdminOrder }) {
   const city = String(order.shipping_city || order.city || "—").trim() || "—";
   const address = detailedAddress(order).trim() || city;
   const note = String(order.courier_notes || order.driver_comment || "").trim() || "—";
-  const products = orderLineItems(order)
+  const products = courierLineItems(order)
     .map((line) => `${line.label} × ${Math.max(1, Number(line.qty) || 1)}`)
     .join(" + ");
 
@@ -232,7 +233,7 @@ export function ReferenceShippingLabel({ order }: { order: AdminOrder }) {
             WebkitBoxOrient: "vertical",
           }}
         >
-          {products || order.pack_label || "—"}
+          {products || courierProductName(order.product_slug, order.pack_label, order.size_cm) || "—"}
         </strong>
       </section>
 

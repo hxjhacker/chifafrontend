@@ -1,5 +1,5 @@
 import { digitsOnly } from "@/lib/phone";
-import type { AdminOrder } from "@/lib/admin";
+import { courierProductName, type AdminOrder } from "@/lib/admin";
 import { FALLBACK_META_CITY, hasArabic, isOfficialMetaCity } from "@/lib/meta-livraison-cities";
 import { officialOrFallback } from "@/lib/match-meta-city";
 
@@ -117,7 +117,11 @@ export async function createMetaLivraisonColis(order: AdminOrder) {
   if (rawCity && (hasArabic(rawCity) || !isOfficialMetaCity(rawCity)) && !address.includes(rawCity)) {
     address = `${address} - ${rawCity}`;
   }
-  const marchendise = firstNonEmpty(order.pack_label, order.primary_product, order.product_slug) || "Produit";
+  const marchendise = firstNonEmpty(
+    courierProductName(order.product_slug, order.pack_label),
+    order.primary_product,
+    order.product_slug,
+  ) || "Produit";
   const quantity = Math.max(1, Math.round(Number(order.tier_qty || order.primary_qty) || 1));
   const code = parcelCode(order.order_id);
   const note = firstNonEmpty(order.courier_notes, order.driver_comment);

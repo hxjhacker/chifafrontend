@@ -1,4 +1,6 @@
-export type ProductSlug = "pack-royal" | "royal-honey" | "royal-oil";
+import { SILICONE_PRO_IMAGES, SILICONE_PRO_PRICE } from "@/lib/silicone-pro";
+
+export type ProductSlug = "pack-royal" | "royal-honey" | "royal-oil" | "silicone-pro";
 
 export type Product = {
   slug: ProductSlug;
@@ -131,6 +133,46 @@ export const PRODUCTS: Product[] = [
     reviews: [
       { name: "محسن", city: "الرباط", stars: 5, text: "جاني فكرطونة محايدة والمعاينة كانت سهلة." },
       { name: "كريم", city: "وجدة", stars: 4, text: "الطلب تسجل بسرعة وتاصل بيا الفريق للتأكيد." },
+    ],
+  },
+  {
+    slug: "silicone-pro",
+    nameAr: "منتج السيليكون الطبي الفاخر - الإصدار المطور",
+    nameEn: "Pack Bien-etre S1",
+    tagline: "سيليكون طبي آمن وجودة عالية، مع توصيل سري 100%.",
+    description:
+      "منتج السيليكون الطبي الفاخر - الإصدار المطور. خامة طبية آمنة وجودة عالية، مع توصيل سري 100% وغلاف مغلق بالكامل لا يظهر ما بداخله. الدفع عند الاستلام.",
+    accent: "gold",
+    image: SILICONE_PRO_IMAGES.hero,
+    heroImage: SILICONE_PRO_IMAGES.hero,
+    gallery: [
+      SILICONE_PRO_IMAGES.detail1,
+      SILICONE_PRO_IMAGES.detail2,
+      SILICONE_PRO_IMAGES.packaging,
+    ],
+    price: SILICONE_PRO_PRICE,
+    compareAt: SILICONE_PRO_PRICE,
+    badge: "توصيل سري",
+    bullets: [
+      "سيليكون طبي آمن",
+      "جودة عالية وإصدار مطوّر",
+      "توصيل سري 100% — غلاف مغلق بالكامل لا يظهر ما بداخله",
+    ],
+    features: [
+      {
+        title: "سيليكون طبي آمن",
+        body: "خامة طبية مختارة للاستعمال اليومي بجودة تصنيع عالية.",
+        image: SILICONE_PRO_IMAGES.detail1,
+      },
+      {
+        title: "تغليف سري مغلق",
+        body: "غلاف مغلق بالكامل لا يظهر ما بداخله.",
+        image: SILICONE_PRO_IMAGES.packaging,
+      },
+    ],
+    reviews: [
+      { name: "يوسف", city: "الدار البيضاء", stars: 5, text: "التغليف كان سري والطلب وصلني بشكل محترم." },
+      { name: "رشيد", city: "طنجة", stars: 5, text: "طلب سهل والتوصيل كان سري حتى للدار." },
     ],
   },
 ];

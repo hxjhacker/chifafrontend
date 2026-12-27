@@ -18,6 +18,7 @@ const PROTECTED_SLUGS = new Set([
   "zit_alfasokh",
   "alkhatm_alrijali",
   "almisk_alabyad",
+  "silicone-pro",
 ]);
 
 export function cleanProductCode(raw: string) {
