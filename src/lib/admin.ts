@@ -48,6 +48,7 @@ export type AdminOrder = {
   created_at: string | null;
   full_name: string;
   city: string;
+  city_key?: string | null;
   shipping_city?: string | null;
   phone: string;
   phone_national: string;

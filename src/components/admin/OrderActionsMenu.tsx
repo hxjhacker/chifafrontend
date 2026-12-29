@@ -387,8 +387,8 @@ export function OrderActionsMenu({
               )}
               <span className="min-w-0 flex-1 text-left">
                 {sent && (order.carrier || "meta_livraison") === row.id
-                  ? `Envoyé à ${row.label}`
-                  : `Envoyer à ${row.label}`}
+                  ? `تم الإرسال إلى ${row.label}`
+                  : `إرسال إلى ${row.label}`}
                 {sent && (order.carrier || "meta_livraison") === row.id && displayTrackingCode(order) ? (
                   <span className="mt-0.5 block truncate font-mono text-[10px] font-bold text-sky-600 dark:text-sky-300">
                     {displayTrackingCode(order)}
@@ -417,7 +417,7 @@ export function OrderActionsMenu({
           ) : null}
           <MenuItem disabled={Boolean(refreshingTracking) || !displayTrackingCode(order)} onSelect={() => run(() => onRefreshTracking?.(order))}>
             {refreshingTracking ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-500" /> : <Truck className="h-4 w-4 shrink-0 text-cyan-500" />}
-            Actualiser le statut du colis
+            تحديث حالة الشحنة
           </MenuItem>
           <MenuItem
             disabled={!canPrint}
@@ -429,7 +429,7 @@ export function OrderActionsMenu({
           >
             <Printer className="h-4 w-4 shrink-0 text-emerald-500" />
             <span className="min-w-0 flex-1 text-left">
-              Imprimer le ticket / Étiquette
+              طباعة التذكرة / الملصق
               {!canPrint ? (
                 <span className="mt-0.5 block text-[10px] font-bold leading-4 text-amber-600 dark:text-amber-300">
                   {LABEL_PRINT_HINT}
@@ -452,11 +452,11 @@ export function OrderActionsMenu({
           ) : null}
           <MenuItem onSelect={() => run(() => onEdit(order))}>
             <Pencil className="h-4 w-4 shrink-0 text-gold" />
-            Modifier la commande
+            تعديل الطلبية
           </MenuItem>
           <MenuItem onSelect={() => run(() => onView(order))}>
             <Eye className="h-4 w-4 shrink-0 text-sky-500" />
-            Afficher les détails
+            عرض التفاصيل
           </MenuItem>
           <MenuItem disabled={duplicating} onSelect={() => run(() => onDuplicate(order))}>
             {duplicating ? (
@@ -464,12 +464,12 @@ export function OrderActionsMenu({
             ) : (
               <Repeat2 className="h-4 w-4 shrink-0 text-violet-500" />
             )}
-            Dupliquer la commande
+            تكرار الطلبية
           </MenuItem>
           <div className="my-1 border-t border-gold/15" />
           <MenuItem danger onSelect={() => run(() => onDelete(order))}>
             <Trash2 className="h-4 w-4 shrink-0" />
-            Supprimer la commande
+            حذف الطلبية
           </MenuItem>
         </div>,
         document.body,

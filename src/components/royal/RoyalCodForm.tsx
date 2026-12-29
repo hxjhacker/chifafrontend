@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Eye, MessageCircle, ShieldCheck } from "lucide-react";
+import { CityInput } from "@/components/shared/CityInput";
 import { digitsOnly, isTenDigitMaPhone } from "@/lib/phone";
 import { submitOrder } from "@/lib/api";
 import { clickIds, newEventId } from "@/lib/tracking";
@@ -101,12 +102,10 @@ export function RoyalCodForm({
 
           <label className="block text-sm font-bold text-royal dark:text-slate-100" htmlFor={`city-${fieldId}`}>
             المدينة
-            <input
-              id={`city-${fieldId}`}
-              name="city"
-              autoComplete="address-level2"
+            <CityInput
+              inputId={`city-${fieldId}`}
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={setCity}
               className="field-input"
               placeholder="كتب اسم المدينة"
               required

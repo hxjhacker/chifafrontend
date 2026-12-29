@@ -38,6 +38,7 @@ export function BulkActionBar({
 }: Props) {
   if (count < 1) return null;
   const locked = Boolean(busy);
+  const selectedCarrierLabel = ADMIN_CARRIERS.find((row) => row.id === carrier)?.label || "الناقل";
   return (
     <>
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -51,7 +52,7 @@ export function BulkActionBar({
               className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-3 py-2 text-xs font-black text-royal transition hover:bg-gold/90 disabled:opacity-60"
             >
               {busy === "dispatch" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
-              إرسال إلى الناقل
+              {`إرسال إلى ${selectedCarrierLabel}`}
             </button>
             <span className="inline-flex" title={labelsHint || "طباعة البوالص (100×100 مم PDF)"}>
               <button

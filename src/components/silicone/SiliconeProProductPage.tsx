@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Play, ShieldCheck, Truck } from "lucide-react";
 import { TrackPageView } from "@/components/TrackPageView";
 import { waLink, WhatsAppIcon } from "@/components/Chrome";
+import { CityInput } from "@/components/shared/CityInput";
 import { submitOrder } from "@/lib/api";
 import { isTenDigitMaPhone } from "@/lib/phone";
 import { scrollToOrderFields } from "@/lib/scroll";
@@ -263,7 +264,7 @@ export function SiliconeProProductPage({ reviews }: { reviews: VoiceReview[] }) 
                 </label>
                 <label className="block text-sm font-bold text-stone-200">
                   المدينة
-                  <input name="city" value={city} onChange={(event) => setCity(event.target.value)} autoComplete="address-level2" maxLength={80} placeholder="كتب اسم المدينة" required className="homme-input" />
+                  <CityInput value={city} onChange={setCity} required maxLength={80} placeholder="كتب اسم المدينة" className="homme-input" />
                 </label>
                 <label className="block text-sm font-bold text-stone-200">
                   رقم الهاتف

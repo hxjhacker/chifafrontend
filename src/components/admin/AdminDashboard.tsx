@@ -135,6 +135,35 @@ function serverErrorMessage(status: number, detail?: string, fallback = "تعذ�
   return fallback;
 }
 
+function extractCarrierErrorText(input: unknown): string {
+  if (!input) return "";
+  if (typeof input === "string") {
+    const text = input.trim();
+    if (!text) return "";
+    if (text.startsWith("{") && text.endsWith("}")) {
+      try {
+        return extractCarrierErrorText(JSON.parse(text));
+      } catch {
+        return text;
+      }
+    }
+    return text;
+  }
+  if (typeof input !== "object") return String(input);
+  const obj = input as Record<string, unknown>;
+  const message = String(obj.message || obj.detail || "").trim();
+  const errors = obj.errors;
+  let errorText = "";
+  if (errors && typeof errors === "object" && !Array.isArray(errors)) {
+    const pairs = Object.entries(errors).map(([key, val]) => `${key}: ${String(val || "").trim()}`).filter(Boolean);
+    errorText = pairs.join(" · ");
+  } else if (Array.isArray(errors)) {
+    errorText = errors.map((item) => String(item || "").trim()).filter(Boolean).join(" · ");
+  }
+  if (message && errorText) return `${message} — ${errorText}`;
+  return message || errorText || JSON.stringify(obj);
+}
+
 function buildMemberLogistics(orders: AdminOrder[], base: LogisticsAnalytics): LogisticsAnalytics {
   const regions = base.regions.map((region) => ({
     ...region,
@@ -797,6 +826,28 @@ export function AdminDashboard() {
       notifyDashboard("Force Log غير مفعّل بعد.", "warning");
       return;
     }
+    try {
+      const checkRes = await adminFetch("/api/admin/orders/validate-cities", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ order_ids: [order.order_id], carrier }),
+      }, 20000);
+      if (checkRes.ok) {
+        const checkBody = (await checkRes.json()) as {
+          results?: Array<{ matched?: boolean; error_message?: string; suggestions?: string[] }>;
+        };
+        const row = (checkBody.results || [])[0];
+        if (row && row.matched === false) {
+          const extra = (row.suggestions || []).length ? `اقتراحات: ${(row.suggestions || []).join("، ")}` : "";
+          const msg = `${row.error_message || "المدينة غير مطابقة مع الناقل."}${extra ? ` — ${extra}` : ""}`;
+          setError(msg);
+          notifyDashboard(msg, "warning");
+          return;
+        }
+      }
+    } catch {
+      /* backend dispatch still validates city */
+    }
     setShippingId(order.order_id);
     setError("");
     try {
@@ -824,6 +875,7 @@ export function AdminDashboard() {
           quick_livraison_not_configured: "أضف مفتاح Quick Livraison في الخادم أولاً.",
           gooli_not_configured: "أضف مفتاح Gooli في الخادم أولاً.",
           ozonexpress_not_configured: "أضف إعدادات OzonExpress في الخادم أولاً.",
+          invalid_carrier: "شركة التوصيل غير صالحة. اختر شركة واضحة من الأزرار المخصصة.",
           already_has_tracking_code: "هذه الطلبية لديها كود تتبع نشط بالفعل.",
           ozonexpress_city_unmapped: "المدينة غير مطابقة مع لائحة OzonExpress.",
           quick_district_not_mapped: "هذه المدينة غير مربوطة بـ Quick Livraison. زامن قائمة المدن أولاً.",
@@ -833,11 +885,8 @@ export function AdminDashboard() {
           order_not_found: "الطلبية غير موجودة.",
           not_authenticated: "جلسة الأدمن غير صالحة. أعد تسجيل الدخول.",
         };
-        const message =
-          body.message ||
-            body.error ||
-            (typeof body.detail === "object" && body.detail ? JSON.stringify(body.detail) : map[String(body.detail || "")] || String(body.detail || "")) ||
-            `تعذر إرسال الطرد إلى ${carrierLabel(carrier)}.`;
+        const detailText = extractCarrierErrorText(body.detail || body.error || body.message || "");
+        const message = map[String(body.detail || "")] || map[String(body.error || "")] || detailText || `تعذر إرسال الطرد إلى ${carrierLabel(carrier)}.`;
         setOrders((list) =>
           list.map((row) =>
             row.order_id === order.order_id
@@ -1137,13 +1186,57 @@ export function AdminDashboard() {
 
   async function bulkDispatch() {
     if (!selectedIds.length || bulkBusy) return;
+    const byId = new Map(orders.map((order) => [order.order_id, order]));
+    const selectedOrders = selectedIds.flatMap((id) => {
+      const order = byId.get(id);
+      return order ? [order] : [];
+    });
+    const alreadyTracked = selectedOrders.filter((order) => hasTracking(order));
+    const candidateIds = selectedOrders.filter((order) => !hasTracking(order)).map((order) => order.order_id);
+    if (alreadyTracked.length) {
+      notifyDashboard(
+        `تم تجاهل ${alreadyTracked.length} طلبية لأنها مرسلة مسبقاً`,
+        "warning",
+        "الطلبات التي لديها كود تتبع لن تُعاد للإرسال الجماعي.",
+      );
+    }
+    if (!candidateIds.length) {
+      notifyDashboard("كل الطلبيات المحددة مرسلة مسبقاً.", "warning");
+      setBulkConfirm(false);
+      return;
+    }
+    try {
+      const precheckRes = await adminFetch("/api/admin/orders/validate-cities", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ order_ids: candidateIds, carrier: dispatchCarrier }),
+      }, 30000);
+      if (precheckRes.ok) {
+        const precheck = (await precheckRes.json()) as {
+          results?: Array<{ reference?: string; city_raw?: string; matched?: boolean; error_message?: string }>;
+        };
+        const broken = (precheck.results || []).filter((row) => row.matched === false);
+        if (broken.length) {
+          const sample = broken
+            .slice(0, 6)
+            .map((row) => `${row.reference || "طلبية"}: ${row.city_raw || "—"}`)
+            .join(" · ");
+          const message = `لا يمكن الإرسال حالياً: ${broken.length} مدينة غير مطابقة مع ${carrierLabel(dispatchCarrier)}. ${sample}`;
+          setError(message);
+          notifyDashboard(message, "warning");
+          return;
+        }
+      }
+    } catch {
+      /* pre-validation is best-effort; dispatch endpoint still validates */
+    }
     setBulkBusy("dispatch");
     setError("");
     try {
       const res = await adminFetch("/api/admin/orders/bulk-livraison", {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ order_ids: selectedIds, carrier: dispatchCarrier }),
+        body: JSON.stringify({ order_ids: candidateIds, carrier: dispatchCarrier }),
       }, 120000);
       const body = (await res.json().catch(() => ({}))) as {
         success_count?: number;
@@ -1160,6 +1253,7 @@ export function AdminDashboard() {
           quick_livraison_not_configured: "أضف مفتاح Quick Livraison في الخادم أولاً.",
           gooli_not_configured: "أضف مفتاح Gooli في الخادم أولاً.",
           ozonexpress_not_configured: "أضف إعدادات OzonExpress في الخادم أولاً.",
+          invalid_carrier: "شركة التوصيل غير صالحة. اختر شركة واضحة من القائمة.",
           force_log_not_implemented: "Force Log غير مفعّل بعد.",
           order_ids_required: "حدّد طلبيات أولاً.",
           not_authenticated: "جلسة الأدمن غير صالحة. أعد تسجيل الدخول.",

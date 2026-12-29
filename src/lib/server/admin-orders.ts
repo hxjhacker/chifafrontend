@@ -11,6 +11,7 @@ type OrderRow = {
   phone: string;
   phone_national: string;
   city: string;
+  city_key?: string | null;
   product_slug: string;
   size_cm: number | null;
   custom_product_name?: string | null;
@@ -182,6 +183,7 @@ function serialize(row: OrderRow): AdminOrder {
     created_at: created,
     full_name: row.full_name || "",
     city: row.city || "",
+    city_key: row.city_key || null,
     shipping_city: row.shipping_city || null,
     phone: row.phone || "",
     phone_national: row.phone_national || "",
