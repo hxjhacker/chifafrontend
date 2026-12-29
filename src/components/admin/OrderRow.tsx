@@ -32,6 +32,7 @@ export type OrderRowProps = {
   onToggleSelected: (on: boolean) => void;
   shipping: boolean;
   duplicating: boolean;
+  refreshingTracking?: boolean;
   saving: boolean;
   copiedId: string | null;
   copiedTrackingId: string | null;
@@ -43,6 +44,7 @@ export type OrderRowProps = {
   onTogglePayout: () => void;
   onSendCarrier: (order: AdminOrder, carrier: AdminCarrier) => void;
   onSendQuickStock?: (order: AdminOrder) => void;
+  onRefreshTracking?: (order: AdminOrder) => void;
   onPrint: (order: AdminOrder) => void;
   onEdit: (order: AdminOrder) => void;
   onView: (order: AdminOrder) => void;
@@ -141,6 +143,7 @@ function StatusSelect({
 function CarrierBadge({ carrier }: { carrier?: string | null }) {
   const quick = carrier === "quick_livraison";
   const gooli = carrier === "gooli";
+  const ozon = carrier === "ozonexpress";
   return (
     <span
       className={cn(
@@ -149,6 +152,8 @@ function CarrierBadge({ carrier }: { carrier?: string | null }) {
           ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
           : gooli
             ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+            : ozon
+              ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
             : "bg-sky-500/15 text-sky-600 dark:text-sky-300",
       )}
     >
@@ -209,6 +214,14 @@ function TrackingChip({
         >
           <ExternalLink className="h-3 w-3" />
         </a>
+      ) : null}
+      {order.carrier_error ? (
+        <span
+          className="w-full truncate rounded-md bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300"
+          title={order.carrier_error}
+        >
+          {order.carrier_error}
+        </span>
       ) : null}
     </div>
   );
@@ -275,8 +288,10 @@ function Menu({ props, open, onOpenChange }: { props: OrderRowProps; open?: bool
       order={props.order}
       shipping={props.shipping}
       duplicating={props.duplicating}
+      refreshingTracking={props.refreshingTracking}
       onSendCarrier={props.onSendCarrier}
       onSendQuickStock={props.onSendQuickStock}
+      onRefreshTracking={props.onRefreshTracking}
       onPrint={props.onPrint}
       onEdit={props.onEdit}
       onView={props.onView}

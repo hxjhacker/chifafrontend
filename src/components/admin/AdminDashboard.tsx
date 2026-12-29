@@ -387,6 +387,7 @@ export function AdminDashboard() {
   const [deleting, setDeleting] = useState(false);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [shippingId, setShippingId] = useState<string | null>(null);
+  const [refreshingTrackingId, setRefreshingTrackingId] = useState<string | null>(null);
   const [copiedTrackingId, setCopiedTrackingId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState<"dispatch" | "labels" | "manifest" | null>(null);
@@ -822,6 +823,9 @@ export function AdminDashboard() {
           meta_livraison_not_configured: "أضف مفاتيح Meta Livraison في الخادم أولاً.",
           quick_livraison_not_configured: "أضف مفتاح Quick Livraison في الخادم أولاً.",
           gooli_not_configured: "أضف مفتاح Gooli في الخادم أولاً.",
+          ozonexpress_not_configured: "أضف إعدادات OzonExpress في الخادم أولاً.",
+          already_has_tracking_code: "هذه الطلبية لديها كود تتبع نشط بالفعل.",
+          ozonexpress_city_unmapped: "المدينة غير مطابقة مع لائحة OzonExpress.",
           quick_district_not_mapped: "هذه المدينة غير مربوطة بـ Quick Livraison. زامن قائمة المدن أولاً.",
           force_log_not_implemented: "Force Log غير مفعّل بعد.",
           confirmation_details_required: "كمّل معلومات التوصيل قبل الشحن.",
@@ -829,17 +833,25 @@ export function AdminDashboard() {
           order_not_found: "الطلبية غير موجودة.",
           not_authenticated: "جلسة الأدمن غير صالحة. أعد تسجيل الدخول.",
         };
-        throw new Error(
+        const message =
           body.message ||
             body.error ||
             (typeof body.detail === "object" && body.detail ? JSON.stringify(body.detail) : map[String(body.detail || "")] || String(body.detail || "")) ||
-            `تعذر إرسال الطرد إلى ${carrierLabel(carrier)}.`,
+            `تعذر إرسال الطرد إلى ${carrierLabel(carrier)}.`;
+        setOrders((list) =>
+          list.map((row) =>
+            row.order_id === order.order_id
+              ? { ...row, carrier_error: String(message || "").slice(0, 500), carrier_status: "dispatch_failed" }
+              : row,
+          ),
         );
+        throw new Error(message);
       }
       const merged = {
         ...order,
         ...body,
         carrier,
+        carrier_error: null,
         proxied_status: undefined,
         target_url: undefined,
         backend_response: undefined,
@@ -987,6 +999,47 @@ export function AdminDashboard() {
     }
   }
 
+  async function refreshTrackingForOrder(order: AdminOrder) {
+    const tracking = displayTrackingCode(order);
+    if (!tracking || refreshingTrackingId) return;
+    setRefreshingTrackingId(order.order_id);
+    try {
+      const res = await adminFetch(`/api/admin/orders/${order.order_id}/refresh-tracking`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ tracking_number: tracking }),
+      }, 25000);
+      const body = (await res.json().catch(() => ({}))) as {
+        detail?: string;
+        order?: AdminOrder;
+        mapped_status?: string | null;
+      };
+      if (!res.ok) {
+        const map: Record<string, string> = {
+          tracking_number_required: "رقم التتبع مطلوب.",
+          order_not_found: "الطلبية غير موجودة.",
+          ozonexpress_tracking_endpoint_missing: "تحديث تتبع OzonExpress غير مفعّل بعد (أضف endpoint في .env).",
+        };
+        throw new Error(map[String(body.detail || "")] || "تعذر تحديث حالة الشحنة.");
+      }
+      if (body.order) {
+        setOrders((list) => list.map((row) => (row.order_id === order.order_id ? body.order! : row)));
+      }
+      notifyDashboard(
+        "تم تحديث حالة الشحنة",
+        "success",
+        body.mapped_status ? `الحالة الجديدة: ${body.mapped_status}` : undefined,
+      );
+      await refreshStats();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "تعذر تحديث حالة الشحنة.";
+      setError(msg);
+      notifyDashboard(msg, "error");
+    } finally {
+      setRefreshingTrackingId(null);
+    }
+  }
+
   function toggleSelected(orderId: string, on: boolean) {
     setSelectedIds((prev) => {
       if (on) return prev.includes(orderId) ? prev : [...prev, orderId];
@@ -1028,6 +1081,7 @@ export function AdminDashboard() {
     const map: Record<string, string> = {
       meta_livraison_not_configured: "أضف مفاتيح Meta Livraison في الخادم أولاً.",
       gooli_not_configured: "أضف مفتاح Gooli في الخادم أولاً.",
+      ozonexpress_not_configured: "أضف إعدادات OzonExpress في الخادم أولاً.",
       order_ids_required: "حدّد طلبيات أولاً.",
       no_labels: "ما كايناش بوالص للطلبيات المحددة.",
       order_not_confirmed: "كاين طلبيات ما تزادش تأكيدها.",
@@ -1105,6 +1159,7 @@ export function AdminDashboard() {
           meta_livraison_not_configured: "أضف مفاتيح Meta Livraison في الخادم أولاً.",
           quick_livraison_not_configured: "أضف مفتاح Quick Livraison في الخادم أولاً.",
           gooli_not_configured: "أضف مفتاح Gooli في الخادم أولاً.",
+          ozonexpress_not_configured: "أضف إعدادات OzonExpress في الخادم أولاً.",
           force_log_not_implemented: "Force Log غير مفعّل بعد.",
           order_ids_required: "حدّد طلبيات أولاً.",
           not_authenticated: "جلسة الأدمن غير صالحة. أعد تسجيل الدخول.",
@@ -1325,6 +1380,7 @@ export function AdminDashboard() {
       onToggleSelected: (on: boolean) => toggleSelected(order.order_id, on),
       shipping: shippingId === order.order_id,
       duplicating: duplicatingId === order.order_id,
+      refreshingTracking: refreshingTrackingId === order.order_id,
       saving: savingId === order.order_id,
       copiedId,
       copiedTrackingId,
@@ -1336,6 +1392,7 @@ export function AdminDashboard() {
       onTogglePayout: () => void toggleTeamPayout(order),
       onSendCarrier: (row: AdminOrder, carrier: AdminCarrier) => void sendToLivraison(row, carrier),
       onSendQuickStock: (row: AdminOrder) => void sendQuickStock(row),
+      onRefreshTracking: (row: AdminOrder) => void refreshTrackingForOrder(row),
       onPrint: printShipping,
       onEdit: setCompleting,
       onView: (row: AdminOrder) => setViewingId(row.order_id),

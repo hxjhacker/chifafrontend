@@ -3,17 +3,18 @@ import { STORE_WHATSAPP_DIGITS, STORE_WHATSAPP_PHONE } from "@/lib/phone";
 
 export type AdminStatus = "new" | "confirmed" | "shipped" | "delivered" | "returned" | "cancelled" | "out_of_zone";
 
-export type AdminCarrier = "meta_livraison" | "quick_livraison" | "force_log" | "gooli";
+export type AdminCarrier = "meta_livraison" | "quick_livraison" | "force_log" | "gooli" | "ozonexpress";
 
 export const ADMIN_CARRIERS: { id: AdminCarrier; label: string; enabled: boolean }[] = [
   { id: "meta_livraison", label: "Meta Livraison", enabled: true },
   { id: "quick_livraison", label: "Quick Livraison", enabled: true },
   { id: "gooli", label: "Gooli Express", enabled: true },
+  { id: "ozonexpress", label: "OzonExpress", enabled: true },
   { id: "force_log", label: "Force Log", enabled: false },
 ];
 
 export function storedCarrier(value?: string | null): AdminCarrier {
-  if (value === "quick_livraison" || value === "force_log" || value === "gooli") return value;
+  if (value === "quick_livraison" || value === "force_log" || value === "gooli" || value === "ozonexpress") return value;
   return "meta_livraison";
 }
 
@@ -25,6 +26,7 @@ export function carrierLabel(carrier?: string | null) {
 export function carrierChip(carrier?: string | null) {
   if (carrier === "quick_livraison") return "كويك";
   if (carrier === "gooli") return "غولي";
+  if (carrier === "ozonexpress") return "أوزون";
   if (carrier === "force_log") return "فورس";
   return "ميتا";
 }
@@ -96,6 +98,8 @@ export type AdminOrder = {
   is_quick_stock?: boolean | null;
   stock_quantity?: number | null;
   carrier_status?: string | null;
+  carrier_error?: string | null;
+  carrier_reference?: string | null;
   dispatched_at?: string | null;
   shipping_cost?: number | null;
   can_open?: boolean | null;

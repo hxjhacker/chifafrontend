@@ -44,6 +44,9 @@ type OrderRow = {
   meta_livraison_ticket_url?: string | null;
   shipping_city?: string | null;
   carrier?: string | null;
+  carrier_status?: string | null;
+  carrier_error?: string | null;
+  carrier_reference?: string | null;
   shipping_cost?: number | null;
 };
 
@@ -228,6 +231,9 @@ function serialize(row: OrderRow): AdminOrder {
     meta_livraison_sent_at: iso(row.meta_livraison_sent_at || null),
     meta_livraison_ticket_url: row.meta_livraison_ticket_url || null,
     carrier,
+    carrier_status: row.carrier_status || null,
+    carrier_error: row.carrier_error || null,
+    carrier_reference: row.carrier_reference || null,
     tracking_number: tracking,
     code_envoi: tracking,
     meta_livraison_code: tracking,

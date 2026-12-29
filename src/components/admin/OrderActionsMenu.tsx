@@ -12,8 +12,10 @@ type Props = {
   order: AdminOrder;
   shipping: boolean;
   duplicating: boolean;
+  refreshingTracking?: boolean;
   onSendCarrier: (order: AdminOrder, carrier: AdminCarrier) => void;
   onSendQuickStock?: (order: AdminOrder) => void;
+  onRefreshTracking?: (order: AdminOrder) => void;
   onPrint: (order: AdminOrder) => void;
   onEdit: (order: AdminOrder) => void;
   onView: (order: AdminOrder) => void;
@@ -32,8 +34,10 @@ export function OrderActionsMenu({
   order,
   shipping,
   duplicating,
+  refreshingTracking,
   onSendCarrier,
   onSendQuickStock,
+  onRefreshTracking,
   onPrint,
   onEdit,
   onView,
@@ -257,6 +261,15 @@ export function OrderActionsMenu({
               ) : null}
               <button
                 type="button"
+                disabled={Boolean(refreshingTracking) || !displayTrackingCode(order)}
+                onClick={() => run(() => onRefreshTracking?.(order))}
+                className={cn(CARD, "border-cyan-500/40 bg-cyan-950/30 text-cyan-300 hover:bg-cyan-900/40")}
+              >
+                <span className="min-w-0 flex-1 text-right">تحديث حالة الشحنة</span>
+                {refreshingTracking ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Truck className="h-5 w-5 shrink-0" />}
+              </button>
+              <button
+                type="button"
                 disabled={!canPrint}
                 title={canPrint ? "طباعة البوليصة الحرارية" : LABEL_PRINT_HINT}
                 onClick={() => {
@@ -402,6 +415,10 @@ export function OrderActionsMenu({
             </span>
           </MenuItem>
           ) : null}
+          <MenuItem disabled={Boolean(refreshingTracking) || !displayTrackingCode(order)} onSelect={() => run(() => onRefreshTracking?.(order))}>
+            {refreshingTracking ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-500" /> : <Truck className="h-4 w-4 shrink-0 text-cyan-500" />}
+            Actualiser le statut du colis
+          </MenuItem>
           <MenuItem
             disabled={!canPrint}
             title={canPrint ? "طباعة التذكرة / الملصق" : LABEL_PRINT_HINT}
