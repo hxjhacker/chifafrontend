@@ -7,8 +7,8 @@ export const maxDuration = 60;
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ orderId: string }> },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const { orderId } = await params;
-  return proxyAdminGet(req, `/api/admin/orders/${orderId}/label-pdf`, "application/pdf");
+  const { id } = await params;
+  return proxyAdminGet(req, `/api/admin/orders/${id}/label-pdf`, "application/pdf");
 }

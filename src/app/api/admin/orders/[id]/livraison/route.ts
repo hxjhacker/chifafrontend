@@ -7,11 +7,11 @@ export const dynamic = "force-dynamic";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: Promise<{ orderId?: string; id?: string }> },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const resolvedParams = await params;
-    const orderId = resolvedParams.orderId || resolvedParams.id;
+    const { id } = await params;
+    const orderId = id;
     const rawBody = await req.text();
     let carrier = "";
     try {

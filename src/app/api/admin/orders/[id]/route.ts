@@ -88,10 +88,10 @@ function normalizePatch(body: PatchBody) {
 
 async function readOrderId(
   request: Request,
-  ctx: { params: Promise<{ orderId?: string; id?: string }> | { orderId?: string; id?: string } },
+  ctx: { params: Promise<{ id?: string }> | { id?: string } },
 ) {
   const params = await Promise.resolve(ctx.params);
-  const fromParams = String(params?.orderId || params?.id || "").trim();
+  const fromParams = String(params?.id || "").trim();
   if (fromParams) {
     try {
       return decodeURIComponent(fromParams);
@@ -109,7 +109,7 @@ async function readOrderId(
   }
 }
 
-export async function PATCH(request: Request, ctx: { params: Promise<{ orderId?: string; id?: string }> }) {
+export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = await requireAdmin(request);
   if (denied instanceof NextResponse) return denied;
   const orderId = await readOrderId(request, ctx);
@@ -170,7 +170,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ orderId?:
   }
 }
 
-export async function DELETE(request: Request, ctx: { params: Promise<{ orderId?: string; id?: string }> }) {
+export async function DELETE(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = await requireAdmin(request);
   if (denied instanceof NextResponse) return denied;
   const orderId = await readOrderId(request, ctx);

@@ -6,11 +6,11 @@ export const dynamic = "force-dynamic";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: Promise<{ orderId: string }> },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const { orderId } = await params;
+  const { id } = await params;
   try {
-    return await proxyAdminRequest(req, `/api/admin/orders/${orderId}/dispatch-quick-stock`, "POST");
+    return await proxyAdminRequest(req, `/api/admin/orders/${id}/dispatch-quick-stock`, "POST");
   } catch (err) {
     const message = err instanceof Error ? err.message : "تعذر الاتصال بخادم Quick Livraison.";
     return NextResponse.json(
