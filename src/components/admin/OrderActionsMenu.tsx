@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, Eye, Loader2, MoreVertical, Pencil, Printer, Repeat2, Trash2, Truck, Wallet, Warehouse } from "lucide-react";
-import { ADMIN_CARRIERS, shortOrderRef, hasTracking, LABEL_PRINT_HINT, displayTrackingCode, type AdminCarrier, type AdminOrder } from "@/lib/admin";
+import { CheckCircle2, Eye, Loader2, MoreVertical, Pencil, Printer, Repeat2, Trash2, Truck, Wallet } from "lucide-react";
+import { shortOrderRef, hasTracking, LABEL_PRINT_HINT, displayTrackingCode, carrierLabel, formatMad, type AdminCarrier, type AdminOrder } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
-import { DispatchQuickStockModal } from "@/components/admin/DispatchQuickStockModal";
+import CarrierPickerModal from "@/components/CarrierPickerModal";
+import type { CarrierId } from "@/lib/carriers-ui";
 
 type Props = {
   order: AdminOrder;
@@ -53,7 +54,7 @@ export function OrderActionsMenu({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = openProp ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
-  const [stockOpen, setStockOpen] = useState(false);
+  const [carrierPickerOrder, setCarrierPickerOrder] = useState<AdminOrder | null>(null);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
   );
@@ -63,12 +64,26 @@ export function OrderActionsMenu({
   const payoutPaid = canSettlePayout && Boolean(order.team_payout_paid);
   const canPrint = hasTracking(order);
   const canQuickStock = Boolean(order.is_quick_stock && order.quick_product_id);
-
-  useEffect(() => {
-    if (stockOpen && !shipping && order.meta_livraison_code) {
-      setStockOpen(false);
-    }
-  }, [stockOpen, shipping, order.meta_livraison_code]);
+  const baseDisabled = sent || shipping || order.status === "cancelled" || order.status === "returned";
+  const stockButtonDisabled = !canQuickStock || baseDisabled;
+  const tracking = displayTrackingCode(order);
+  const activeCarrier = (order.carrier || "meta_livraison") as AdminCarrier;
+  const cityUnmatched = /غير مطابقة|unmapped|not mapped|city/i.test(String(order.carrier_error || ""));
+  const disabledReason = sent
+    ? "تم إرسال الطلب مسبقاً"
+    : shipping
+      ? "جاري الإرسال..."
+      : order.status === "cancelled"
+        ? "لا يمكن شحن طلبية ملغاة."
+        : order.status === "returned"
+          ? "لا يمكن شحن طلبية مرتجعة."
+          : null;
+  const quickStockLabel = canQuickStock
+    ? `${order.product_code || order.product_slug} #${order.quick_product_id} · ×${Math.max(1, Number(order.tier_qty) || 1)}`
+    : null;
+  const dispatchedLabel = sent
+    ? `تم الإرسال · ${carrierLabel(activeCarrier)}${tracking ? ` · ${tracking}` : ""}`
+    : null;
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -78,7 +93,7 @@ export function OrderActionsMenu({
     return () => mq.removeEventListener("change", apply);
   }, []);
 
-  useLockBodyScroll((open && isMobile) || stockOpen);
+  useLockBodyScroll((open && isMobile) || Boolean(carrierPickerOrder));
 
   function placeMenu() {
     const btn = btnRef.current;
@@ -134,10 +149,6 @@ export function OrderActionsMenu({
     };
   }, [open, isMobile]);
 
-  useEffect(() => {
-    if (sent && !shipping) setStockOpen(false);
-  }, [sent, shipping]);
-
   const trigger = (
     <button
       ref={btnRef}
@@ -157,24 +168,94 @@ export function OrderActionsMenu({
     </button>
   );
 
-  function openStock() {
-    close();
-    setStockOpen(true);
+  const carriersState = {
+    meta: {
+      disabled: baseDisabled,
+      loading: shipping,
+      dispatched: sent && activeCarrier === "meta_livraison",
+      trackingNumber: sent && activeCarrier === "meta_livraison" ? tracking : null,
+      cityUnmatched: cityUnmatched && activeCarrier === "meta_livraison",
+      disabledReason,
+    },
+    quick: {
+      disabled: baseDisabled,
+      loading: shipping,
+      dispatched: sent && activeCarrier === "quick_livraison",
+      trackingNumber: sent && activeCarrier === "quick_livraison" ? tracking : null,
+      cityUnmatched: cityUnmatched && activeCarrier === "quick_livraison",
+      disabledReason,
+    },
+    "quick-stock": {
+      disabled: stockButtonDisabled,
+      loading: shipping,
+      visible: canQuickStock,
+      dispatched: canQuickStock && sent && activeCarrier === "quick_livraison",
+      trackingNumber: canQuickStock && sent && activeCarrier === "quick_livraison" ? tracking : null,
+      subtitleOverride: canQuickStock ? null : "هذا المنتج ليس من مخزون Quick",
+      disabledReason: canQuickStock ? disabledReason : "هذا المنتج ليس من مخزون Quick",
+    },
+    gooli: {
+      disabled: baseDisabled,
+      loading: shipping,
+      dispatched: sent && activeCarrier === "gooli",
+      trackingNumber: sent && activeCarrier === "gooli" ? tracking : null,
+      cityUnmatched: cityUnmatched && activeCarrier === "gooli",
+      disabledReason,
+    },
+    ozon: {
+      disabled: baseDisabled,
+      loading: shipping,
+      dispatched: sent && activeCarrier === "ozonexpress",
+      trackingNumber: sent && activeCarrier === "ozonexpress" ? tracking : null,
+      cityUnmatched: cityUnmatched && activeCarrier === "ozonexpress",
+      disabledReason,
+    },
+    forcelog: {
+      loading: false,
+    },
+  } as const;
+
+  function handleCarrierSelect(carrierId: CarrierId) {
+    setCarrierPickerOrder(null);
+    switch (carrierId) {
+      case "meta":
+        onSendCarrier(order, "meta_livraison");
+        return;
+      case "quick":
+        onSendCarrier(order, "quick_livraison");
+        return;
+      case "quick-stock":
+        onSendQuickStock?.(order);
+        return;
+      case "gooli":
+        onSendCarrier(order, "gooli");
+        return;
+      case "ozon":
+        onSendCarrier(order, "ozonexpress");
+        return;
+      default:
+        return;
+    }
   }
 
-  const stockButtonDisabled = !canQuickStock || sent || shipping || order.status === "cancelled" || order.status === "returned";
-
-  const stockModal = (
-    <DispatchQuickStockModal
-      order={order}
-      open={stockOpen}
-      shipping={shipping}
-      onClose={() => {
-        if (!shipping) setStockOpen(false);
-      }}
-      onConfirm={() => {
-        onSendQuickStock?.(order);
-      }}
+  const pickerModal = (
+    <CarrierPickerModal
+      open={Boolean(carrierPickerOrder)}
+      onClose={() => setCarrierPickerOrder(null)}
+      order={
+        carrierPickerOrder
+          ? {
+              id: carrierPickerOrder.order_id,
+              ref: shortOrderRef(carrierPickerOrder.order_id),
+              customerName: carrierPickerOrder.full_name,
+              city: carrierPickerOrder.shipping_city || carrierPickerOrder.city || "—",
+              totalLabel: formatMad(carrierPickerOrder.total),
+              quickStockLabel,
+            }
+          : null
+      }
+      carriersState={carriersState}
+      onSelectCarrier={handleCarrierSelect}
     />
   );
 
@@ -182,7 +263,7 @@ export function OrderActionsMenu({
     return (
       <div className="relative">
         {trigger}
-        {stockModal}
+        {pickerModal}
       </div>
     );
   }
@@ -206,59 +287,25 @@ export function OrderActionsMenu({
               <h3 className="mb-4 text-center text-base font-black text-white">
                 إجراءات لـ {shortOrderRef(order.order_id)}
               </h3>
-              {ADMIN_CARRIERS.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  disabled={!row.enabled || sent || shipping || order.status === "cancelled" || order.status === "returned"}
-                  onClick={() => run(() => onSendCarrier(order, row.id))}
-                  className={cn(
-                    CARD,
-                    row.id === "quick_livraison"
-                      ? "border-sky-500/30 bg-sky-950/20 text-sky-300 hover:bg-sky-900/30"
-                      : "border-emerald-500/30 bg-emerald-950/20 text-emerald-400 hover:bg-emerald-900/30",
-                  )}
-                >
-                  <span className="min-w-0 flex-1 text-right">
-                    {sent && (order.carrier || "meta_livraison") === row.id
-                      ? `تم الإرسال إلى ${row.label}`
-                      : `إرسال إلى ${row.label}`}
-                    {sent && (order.carrier || "meta_livraison") === row.id && displayTrackingCode(order) ? (
-                      <span className="mt-0.5 block truncate font-mono text-[10px] font-bold">{displayTrackingCode(order)}</span>
-                    ) : null}
-                    {!row.enabled ? <span className="mt-0.5 block text-[10px] font-bold text-amber-300">قريباً</span> : null}
-                  </span>
-                  {shipping ? (
-                    <Loader2 className="h-5 w-5 shrink-0 animate-spin" />
-                  ) : sent && (order.carrier || "meta_livraison") === row.id ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
-                  ) : (
-                    <Truck className="h-5 w-5 shrink-0" />
-                  )}
-                </button>
-              ))}
-              {canQuickStock ? (
               <button
                 type="button"
-                disabled={stockButtonDisabled}
-                onClick={openStock}
-                className={cn(CARD, "border-emerald-500/40 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40")}
+                onClick={() =>
+                  run(() => {
+                    setCarrierPickerOrder(order);
+                  })
+                }
+                className={cn(CARD, "border-amber-500/40 bg-amber-950/20 text-amber-200 hover:bg-amber-900/30")}
               >
                 <span className="min-w-0 flex-1 text-right">
-                  {sent && (order.carrier || "") === "quick_livraison" ? "تم الإرسال من مخزون Quick" : "إرسال من مخزون Quick"}
-                  <span className="mt-0.5 block truncate font-mono text-[10px] font-bold text-emerald-200/80">
-                    {order.product_code || order.product_slug} #{order.quick_product_id} · ×{order.tier_qty}
-                  </span>
+                  <span className="font-semibold">إرسال لشركة التوصيل</span>
+                  {dispatchedLabel ? (
+                    <span className="mt-0.5 block truncate text-[11px] font-semibold text-emerald-400">
+                      {dispatchedLabel}
+                    </span>
+                  ) : null}
                 </span>
-                {shipping ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin" />
-                ) : sent && (order.carrier || "") === "quick_livraison" ? (
-                  <CheckCircle2 className="h-5 w-5 shrink-0" />
-                ) : (
-                  <Warehouse className="h-5 w-5 shrink-0" />
-                )}
+                <Truck className="h-5 w-5 shrink-0 text-amber-400" />
               </button>
-              ) : null}
               <button
                 type="button"
                 disabled={Boolean(refreshingTracking) || !displayTrackingCode(order)}
@@ -355,7 +402,7 @@ export function OrderActionsMenu({
           </div>,
           document.body,
         )}
-        {stockModal}
+        {pickerModal}
       </div>
     );
   }
@@ -372,49 +419,23 @@ export function OrderActionsMenu({
           style={{ top: pos.top, left: pos.left, width: MENU_WIDTH }}
           className="fixed z-[90] overflow-hidden rounded-2xl border border-gold/25 bg-white py-1.5 shadow-luxury dark:border-gold/20 dark:bg-cardDark"
         >
-          {ADMIN_CARRIERS.map((row) => (
-            <MenuItem
-              key={row.id}
-              disabled={!row.enabled || sent || shipping || order.status === "cancelled" || order.status === "returned"}
-              onSelect={() => run(() => onSendCarrier(order, row.id))}
-            >
-              {shipping ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gold" />
-              ) : sent && (order.carrier || "meta_livraison") === row.id ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
-              ) : (
-                <Truck className="h-4 w-4 shrink-0 text-gold" />
-              )}
-              <span className="min-w-0 flex-1 text-left">
-                {sent && (order.carrier || "meta_livraison") === row.id
-                  ? `تم الإرسال إلى ${row.label}`
-                  : `إرسال إلى ${row.label}`}
-                {sent && (order.carrier || "meta_livraison") === row.id && displayTrackingCode(order) ? (
-                  <span className="mt-0.5 block truncate font-mono text-[10px] font-bold text-sky-600 dark:text-sky-300">
-                    {displayTrackingCode(order)}
-                  </span>
-                ) : null}
-                {!row.enabled ? <span className="mt-0.5 block text-[10px] font-bold text-amber-500">Bientôt</span> : null}
-              </span>
-            </MenuItem>
-          ))}
-          {canQuickStock ? (
-          <MenuItem disabled={stockButtonDisabled} onSelect={openStock}>
-            {shipping ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-500" />
-            ) : sent && (order.carrier || "") === "quick_livraison" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
-            ) : (
-              <Warehouse className="h-4 w-4 shrink-0 text-emerald-500" />
-            )}
+          <MenuItem
+            onSelect={() =>
+              run(() => {
+                setCarrierPickerOrder(order);
+              })
+            }
+          >
+            <Truck className="h-4 w-4 shrink-0 text-amber-400" />
             <span className="min-w-0 flex-1 text-left">
-              إرسال من مخزون Quick
-              <span className="mt-0.5 block truncate font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
-                {order.product_code || order.product_slug} #{order.quick_product_id} · ×{order.tier_qty}
-              </span>
+              <span className="block font-semibold">إرسال لشركة التوصيل</span>
+              {dispatchedLabel ? (
+                <span className="mt-0.5 block truncate text-[11px] text-emerald-500 dark:text-emerald-400">
+                  {dispatchedLabel}
+                </span>
+              ) : null}
             </span>
           </MenuItem>
-          ) : null}
           <MenuItem disabled={Boolean(refreshingTracking) || !displayTrackingCode(order)} onSelect={() => run(() => onRefreshTracking?.(order))}>
             {refreshingTracking ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-500" /> : <Truck className="h-4 w-4 shrink-0 text-cyan-500" />}
             تحديث حالة الشحنة
@@ -474,7 +495,7 @@ export function OrderActionsMenu({
         </div>,
         document.body,
       )}
-      {stockModal}
+      {pickerModal}
     </div>
   );
 }
